@@ -222,8 +222,8 @@ for fold, (trainval_idx, test_idx) in enumerate(skf.split(paths, labels), 1):
     # ---- predictions (model outputs P(non_melanoma); convert to P(melanoma)) ----
     val_p_mel = 1.0 - model.predict(val_set, steps=len(val_set)).ravel()
     test_p_mel = 1.0 - model.predict(test_set, steps=len(test_set)).ravel()
-    val_y_mel = (val_base.classes == 0).astype(int)
-    test_y_mel = (test_base.classes == 0).astype(int)
+    val_y_mel = (np.array(val_base.classes) == 0).astype(int)
+    test_y_mel = (np.array(test_base.classes) == 0).astype(int)
 
     # ---- threshold chosen on VALIDATION only, applied to the test fold once ----
     thr = youden_threshold(val_y_mel, val_p_mel)
