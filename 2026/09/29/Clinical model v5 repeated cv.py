@@ -2,6 +2,7 @@ from google.colab import drive
 drive.mount('/content/drive')
 
 import os
+import gc
 import numpy as np
 import pandas as pd
 import tensorflow as tf
@@ -31,7 +32,9 @@ FOCAL_GAMMA = 2.0
 MELANOMA_WEIGHT_MULTIPLIER = 1.5
 
 # NEW: repeat the whole 5-fold CV with 3 different splits
-REPEAT_SEEDS = [42, 123, 2026]
+# CHANGED: only running the repeat that crashed before (seed 2026).
+# Repeats 42 and 123 already completed successfully - no need to redo them.
+REPEAT_SEEDS = [2026]
 
 # ==============================
 # PATHS
@@ -232,6 +235,19 @@ def run_one_repeat(seed, repeat_idx):
         print(f"Fold {fold} | AUC {auc:.4f} | thr {thr:.3f} | "
               f"Acc {r_thr['acc']:.4f} Sens {r_thr['sens']:.4f} Spec {r_thr['spec']:.4f} "
               f"Prec {r_thr['prec']:.4f} F1 {r_thr['f1']:.4f}")
+
+        # NEW: save this fold's result to disk immediately, so a crash later
+        # doesn't lose it (append mode, write header only if file is new)
+        row = {**r_thr, "auc": auc, "seed": seed, "repeat": repeat_idx, "fold": fold}
+        row_df = pd.DataFrame([row])
+        results_csv = os.path.join(SAVE_PATH, "all_fold_results.csv")
+        row_df.to_csv(results_csv, mode="a", header=not os.path.exists(results_csv), index=False)
+
+        # NEW: free memory before the next fold - this is what was likely
+        # causing the crash after several folds trained in one session
+        del model, train_set, val_set, test_set, train_base, val_base, test_base
+        tf.keras.backend.clear_session()
+        gc.collect()
 
     return per_fold_thr, per_fold_auc, pool_y, pool_p
 
