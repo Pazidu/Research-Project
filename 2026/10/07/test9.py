@@ -2117,3 +2117,5 @@ print("\n")
 print("=" * 70)
 print("                            DONE")
 print("=" * 70)
+
+print("Login complete, console log generated")
