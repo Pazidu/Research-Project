@@ -97,7 +97,7 @@ DATASET_PATH = ("/content/drive/MyDrive/UMCG")
 
 RESULTS_PATH = os.path.join(
     DATASET_PATH,
-    "CAM_Baseline_5Fold"
+    "CAM_Baseline_5Fold_Finetune50_Corrected"
 )
 
 os.makedirs(
@@ -713,249 +713,243 @@ print(
 
 # ============================================================
 # 14. CHANNEL ATTENTION MODEL
+# Corrected EfficientNet-B3 Fine-Tuning
 # ============================================================
 
 def create_model():
 
     # --------------------------------------------------------
-    # Input
+    # 1. INPUT
     # --------------------------------------------------------
 
     inputs = layers.Input(
-
-        shape=(
-            IMAGE_SIZE,
-            IMAGE_SIZE,
-            3
-        ),
-
+        shape=(IMAGE_SIZE, IMAGE_SIZE, 3),
         name="input_image"
-
     )
 
 
     # --------------------------------------------------------
-    # EfficientNet-B3 pretrained ImageNet weights
+    # 2. EFFICIENTNET-B3 PRETRAINED ON IMAGENET
     # --------------------------------------------------------
 
     base_model = EfficientNetB3(
-
         include_top=False,
-
         weights="imagenet",
-
         input_tensor=inputs
-
     )
 
 
     # --------------------------------------------------------
-    # Freeze everything
+    # 3. FREEZE ALL EFFICIENTNET LAYERS FIRST
     # --------------------------------------------------------
 
-    base_model.trainable = False
+    base_model.trainable = True
+
+    for layer in base_model.layers:
+        layer.trainable = False
 
 
     # --------------------------------------------------------
-    # Fine-tune last few layers
+    # 4. UNFREEZE ONLY THE LAST SELECTED LAYERS
     # --------------------------------------------------------
 
-    for layer in base_model.layers[
-        -FINE_TUNE_LAYERS:
-    ]:
+    for layer in base_model.layers[-FINE_TUNE_LAYERS:]:
 
-        if not isinstance(
-
-            layer,
-
-            layers.BatchNormalization
-
-        ):
-
+        # Keep Batch Normalization layers frozen
+        if isinstance(layer, layers.BatchNormalization):
+            layer.trainable = False
+        else:
             layer.trainable = True
 
 
     # --------------------------------------------------------
-    # Last EfficientNet feature map
+    # 5. VERIFY FINE-TUNING CONFIGURATION
+    # --------------------------------------------------------
+
+    trainable_layer_count = sum(
+        1 for layer in base_model.layers
+        if layer.trainable
+    )
+
+    trainable_parameter_count = sum(
+        int(np.prod(weight.shape))
+        for weight in base_model.trainable_weights
+    )
+
+    print("\n" + "=" * 60)
+    print("EFFICIENTNET-B3 FINE-TUNING CHECK")
+    print("=" * 60)
+
+    print(
+        "EfficientNet trainable:",
+        base_model.trainable
+    )
+
+    print(
+        "Requested fine-tuning depth:",
+        FINE_TUNE_LAYERS
+    )
+
+    print(
+        "Trainable backbone layers:",
+        trainable_layer_count
+    )
+
+    print(
+        "Trainable backbone parameters:",
+        trainable_parameter_count
+    )
+
+    assert trainable_parameter_count > 0, (
+        "ERROR: No trainable EfficientNet parameters found."
+    )
+
+
+    # --------------------------------------------------------
+    # 6. LAST EFFICIENTNET FEATURE MAP
     # --------------------------------------------------------
 
     x = base_model.output
 
-
-    channels = int(
-        x.shape[-1]
-    )
+    channels = int(x.shape[-1])
 
 
     # --------------------------------------------------------
-    # Channel Attention Module
+    # 7. CHANNEL ATTENTION MODULE
     #
-    # Paper:
-    # C/r neurons in first FC layer.
-    #
-    # EfficientNet-B3:
-    # C = 1536
-    #
-    # r = 24
-    #
-    # 1536 / 24 = 64
+    # Paper reduction ratio: r = 24
+    # EfficientNet-B3 channels: C = 1536
+    # Reduced channels: C / r = 64
     # --------------------------------------------------------
 
     reduction_ratio = 24
 
-    reduced_channels = (
-        channels
-        // reduction_ratio
-    )
+    reduced_channels = channels // reduction_ratio
+
+    print("\nChannel Attention Module")
+    print("Channels C:", channels)
+    print("Reduction ratio r:", reduction_ratio)
+    print("Reduced channels C/r:", reduced_channels)
 
 
     # --------------------------------------------------------
-    # GAP
+    # 8. GLOBAL AVERAGE POOLING FOR ATTENTION
     # --------------------------------------------------------
 
     attention = layers.GlobalAveragePooling2D(
-
         name="cam_gap"
-
     )(x)
 
 
     # --------------------------------------------------------
-    # 1 x 1 x C
+    # 9. RESHAPE
     # --------------------------------------------------------
 
     attention = layers.Reshape(
-
-        (
-            1,
-            1,
-            channels
-        ),
-
+        (1, 1, channels),
         name="cam_reshape"
-
     )(attention)
 
 
     # --------------------------------------------------------
-    # FC: C/r
+    # 10. FIRST FULLY CONNECTED LAYER
     # --------------------------------------------------------
 
     attention = layers.Dense(
-
         reduced_channels,
-
         activation="swish",
-
         kernel_initializer="he_normal",
-
         use_bias=False,
-
         name="cam_fc_reduced"
-
     )(attention)
 
 
     # --------------------------------------------------------
-    # FC: C
+    # 11. SECOND FULLY CONNECTED LAYER
     # --------------------------------------------------------
 
     attention = layers.Dense(
-
         channels,
-
         activation="sigmoid",
-
         kernel_initializer="he_normal",
-
         use_bias=False,
-
         name="cam_fc_channels"
-
     )(attention)
 
 
     # --------------------------------------------------------
-    # Element-wise multiplication
+    # 12. APPLY CHANNEL ATTENTION
     # --------------------------------------------------------
 
     x = layers.Multiply(
-
         name="channel_attention"
-
     )([
-
         x,
-
         attention
-
     ])
 
 
     # --------------------------------------------------------
-    # GAP after attention
+    # 13. FINAL GLOBAL AVERAGE POOLING
     # --------------------------------------------------------
 
     x = layers.GlobalAveragePooling2D(
-
         name="final_gap"
-
     )(x)
 
 
     # --------------------------------------------------------
-    # Binary melanoma classifier
+    # 14. MELANOMA CLASSIFIER
     #
-    # 0 = non-melanoma
-    # 1 = melanoma
+    # Label 0 = non_melanoma
+    # Label 1 = melanoma
     # --------------------------------------------------------
 
     outputs = layers.Dense(
-
         1,
-
         activation="sigmoid",
-
         name="melanoma_probability"
-
     )(x)
 
 
     # --------------------------------------------------------
-    # Complete model
+    # 15. BUILD MODEL
     # --------------------------------------------------------
 
     model = tf.keras.Model(
-
         inputs=inputs,
-
         outputs=outputs,
-
         name="EfficientNetB3_CAM_UMCG"
-
     )
 
 
     # --------------------------------------------------------
-    # Compile
+    # 16. COMPILE MODEL
     # --------------------------------------------------------
 
     model.compile(
-
         optimizer=tf.keras.optimizers.Adam(
-
             learning_rate=LEARNING_RATE
-
         ),
-
         loss="binary_crossentropy",
-
-        metrics=[
-            "accuracy"
-        ]
-
+        metrics=["accuracy"]
     )
 
+
+    # --------------------------------------------------------
+    # 17. VERIFY COMPLETE MODEL
+    # --------------------------------------------------------
+
+    print("\nComplete model trainable parameters:")
+
+    print(
+        sum(
+            int(np.prod(weight.shape))
+            for weight in model.trainable_weights
+        )
+    )
+
+    print("\nModel created successfully.")
 
     return model
 
