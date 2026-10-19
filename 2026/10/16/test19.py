@@ -39,7 +39,7 @@ BASE_ROOT = os.path.join(
     DATASET_PATH, "NestedCV_CAM_FineTuneSelection"
 )
 
-# IMPORTANT: change this to 1, 2, 3, 4, then 5.
+# IMPORTANT: change this to 1, 2, 3, 4, then 5. 
 OUTER_FOLD_TO_RUN = 1
 
 IMAGE_SIZE = 188
