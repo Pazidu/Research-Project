@@ -59,7 +59,10 @@ LEARNING_RATE = 1e-4
 FOLDS = 5
 
 SOURCE_DIR = "/content/drive/MyDrive/UMCG"
-OUTPUT_DIR = "/content/drive/MyDrive/Models/clinical_dual_leakage_free"
+OUTPUT_DIR = (
+    "/content/drive/MyDrive/Models/"
+    "clinical_dual_aspect_ratio_pad_controlled"
+)
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
