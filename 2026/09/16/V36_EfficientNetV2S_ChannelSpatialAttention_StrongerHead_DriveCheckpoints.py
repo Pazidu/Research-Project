@@ -2325,27 +2325,10 @@ V36_results = {
     }
 }
 
-
-V36_results = make_json_serializable(
-    V36_results
-)
-
-with open(
-    RESULTS_PATH,
-    "w"
-) as f:
-
-    json.dump(
-        V36_results,
-        f,
-        indent=4
-    )
-
-print(
-    "Results saved:",
-    RESULTS_PATH
-)
-
+V36_results = make_json_serializable(V36_results)
+with open(RESULTS_PATH,"w") as f:
+    json.dump(V36_results,f,indent=4)
+print("Results saved:", RESULTS_PATH)
 
 # =============================================================================
 # CELL 42 - FINAL V36 SUMMARY
@@ -2355,64 +2338,19 @@ print("\n")
 print("=" * 80)
 print("V36 FINAL SUMMARY")
 print("=" * 80)
-
 print("Controlled change:")
-print(
-    "V35 -> V36: Replaced classifier head with a stronger two-layer head"
-)
-
-print(
-    "Attention reduction ratio:",
-    SE_REDUCTION_RATIO
-)
-
-print(
-    "Selected threshold       :",
-    f"{selected_threshold:.3f}"
-)
-
-print(
-    "Test ROC-AUC             :",
-    f"{test_roc_auc:.4f}"
-)
-
-print(
-    "Test PR-AUC              :",
-    f"{test_pr_auc:.4f}"
-)
-
-print(
-    "Test Accuracy            :",
-    f"{test_selected_metrics['accuracy']:.4f}"
-)
-
-print(
-    "Test Precision           :",
-    f"{test_selected_metrics['precision']:.4f}"
-)
-
-print(
-    "Test Sensitivity         :",
-    f"{test_selected_metrics['sensitivity']:.4f}"
-)
-
-print(
-    "Test Specificity         :",
-    f"{test_selected_metrics['specificity']:.4f}"
-)
-
-print(
-    "Test F1                  :",
-    f"{test_selected_metrics['f1']:.4f}"
-)
-
-print(
-    "Test Balanced Accuracy   :",
-    f"{test_selected_metrics['balanced_accuracy']:.4f}"
-)
-
+print("V35 -> V36: Replaced classifier head with a stronger two-layer head")
+print("Attention reduction ratio:",SE_REDUCTION_RATIO)
+print("Selected threshold       :",f"{selected_threshold:.3f}")
+print("Test ROC-AUC             :",f"{test_roc_auc:.4f}")
+print("Test PR-AUC              :",f"{test_pr_auc:.4f}")
+print("Test Accuracy            :",f"{test_selected_metrics['accuracy']:.4f}")
+print("Test Precision           :",f"{test_selected_metrics['precision']:.4f}")
+print("Test Sensitivity         :",f"{test_selected_metrics['sensitivity']:.4f}")
+print("Test Specificity         :",f"{test_selected_metrics['specificity']:.4f}")
+print("Test F1                  :",f"{test_selected_metrics['f1']:.4f}")
+print("Test Balanced Accuracy   :",f"{test_selected_metrics['balanced_accuracy']:.4f}")
 print("\nConfusion Matrix:")
-
 print(
     np.array([
         [
@@ -2425,7 +2363,6 @@ print(
         ]
     ])
 )
-
 print("=" * 80)
 print("V36 COMPLETE")
 print("=" * 80)
